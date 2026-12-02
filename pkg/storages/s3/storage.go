@@ -34,6 +34,7 @@ type Config struct {
 	SessionName                string
 	CACertFile                 string
 	SkipValidation             bool
+	DisableConditionalWrites   bool `json:",omitempty"`
 	UseYCSessionToken          string
 	ForcePathStyle             bool
 	RequestChecksumCalculation string

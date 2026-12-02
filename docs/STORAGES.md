@@ -55,6 +55,15 @@ When `S3_ENDPOINT_SOURCE` is set, use this option to specify protocol (http, htt
 
 To enable path-style addressing (i.e., `http://s3.amazonaws.com/BUCKET/KEY`) when connecting to an S3-compatible service that lack of support for sub-domain style bucket URLs (i.e., `http://BUCKET.s3.amazonaws.com/KEY`). Defaults to `false`.
 
+* `WALG_S3_CONDITIONAL_WRITES`
+
+Defaults to `true`. Set it to `false` for an S3-compatible endpoint that rejects
+`PutObject` with `If-None-Match: *`, such as Backblaze B2. This disables atomic
+backup-name reservations for that storage. Allow only one base-backup writer per
+backup prefix and avoid reusing the names of failed backups. Set this in the
+environment or config file for the primary storage, or inside the individual
+`WALG_FAILOVER_STORAGES` entry for a failover destination.
+
 * `AWS_REQUEST_CHECKSUM_CALCULATION`
 
 Controls automatic S3 request checksum calculation, including multipart uploads, for all supported databases. Accepts `WHEN_SUPPORTED` (calculate when the operation supports checksums) or `WHEN_REQUIRED` (calculate only when required by the operation or when a checksum algorithm is explicitly selected), without regard to case. Available as an environment variable or config file setting, including in individual storage configs. An explicit storage config value takes precedence over the environment. If unset or empty, the AWS SDK uses the environment or the AWS profile's `request_checksum_calculation` setting, defaulting to `WHEN_SUPPORTED`.

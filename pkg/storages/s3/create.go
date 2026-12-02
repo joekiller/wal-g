@@ -12,7 +12,14 @@ import (
 	"github.com/wal-g/wal-g/pkg/storages/storage"
 )
 
+func (folder *Folder) SupportsCreateObject() bool {
+	return !folder.config.DisableConditionalWrites
+}
+
 func (folder *Folder) CreateObject(ctx context.Context, name string, content []byte) error {
+	if !folder.SupportsCreateObject() {
+		return fmt.Errorf("conditional writes are disabled for this S3 storage")
+	}
 	// Use a single conditional PUT, not a multipart upload or a HEAD/PUT pair.
 	client, ok := folder.s3API.(interface {
 		PutObject(context.Context, *awss3.PutObjectInput, ...func(*awss3.Options)) (*awss3.PutObjectOutput, error)
