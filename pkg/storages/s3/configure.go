@@ -27,6 +27,7 @@ const (
 	roleARNSetting                    = "AWS_ROLE_ARN"
 	dualStackSetting                  = "AWS_DUAL_STACK"
 	skipValidationSetting             = "S3_SKIP_VALIDATION"
+	conditionalWritesSetting          = "S3_CONDITIONAL_WRITES"
 	useYcSessionTokenSetting          = "S3_USE_YC_SESSION_TOKEN"
 	sseSetting                        = "S3_SSE"
 	sseCSetting                       = "S3_SSE_C"
@@ -73,6 +74,7 @@ var SettingList = []string{
 	roleARNSetting,
 	dualStackSetting,
 	skipValidationSetting,
+	conditionalWritesSetting,
 	useYcSessionTokenSetting,
 	sseSetting,
 	sseCSetting,
@@ -150,6 +152,10 @@ func configureStorage(
 		return nil, err
 	}
 	skipValidation, err := setting.BoolOptional(settings, skipValidationSetting, defaultSkipValidation)
+	if err != nil {
+		return nil, err
+	}
+	conditionalWrites, err := setting.BoolOptional(settings, conditionalWritesSetting, true)
 	if err != nil {
 		return nil, err
 	}
@@ -238,6 +244,7 @@ func configureStorage(
 		SessionName:                settings[sessionNameSetting],
 		CACertFile:                 settings[caCertFileSetting],
 		SkipValidation:             skipValidation,
+		DisableConditionalWrites:   !conditionalWrites,
 		UseYCSessionToken:          settings[useYcSessionTokenSetting],
 		ForcePathStyle:             forcePathStyle,
 		RequestChecksumCalculation: settings[requestChecksumCalculationSetting],
