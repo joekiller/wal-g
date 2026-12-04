@@ -37,6 +37,10 @@ review aids, not a substitute for reading the code on the branch being changed.
 - Absence of a sentinel does not prove that a writer has stopped. Files may be
   an in-progress attempt or abandoned garbage. Cleanup and reservation ownership
   need separate reasoning from backup visibility.
+- PostgreSQL `delete garbage BACKUPS` uses the oldest non-permanent backup as
+  its cutoff. With no non-permanent backups, it skips cleanup unless
+  `--without-backup-check` is set. See `HandleDeleteGarbage` in
+  `internal/databases/postgres/delete.go`.
 - Backup names are not unique attempt IDs. Replicas sharing a restartpoint can
   produce the same name. Review both local and streaming paths in
   `backup_push_handler.go`, `query_runner.go` and `streaming_base_backup.go`.

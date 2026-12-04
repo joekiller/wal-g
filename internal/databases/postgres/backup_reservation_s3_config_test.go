@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -36,30 +38,47 @@ func TestBackupNameReservationS3ConditionalWritesDisabled(t *testing.T) {
 	t.Cleanup(server.Close)
 	config := viper.New()
 	config.AutomaticEnv()
-	require.NoError(t, config.MergeConfigMap(map[string]any{
+	for key, value := range map[string]string{
 		"WALG_S3_PREFIX": "s3://bucket/archive",
 		"AWS_ENDPOINT":   server.URL, "AWS_REGION": "us-east-1",
 		"AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test",
 		"AWS_S3_FORCE_PATH_STYLE": "true", "UPLOAD_CONCURRENCY": "1", "WALG_S3_MAX_RETRIES": "0",
-	}))
+	} {
+		config.SetDefault(key, value)
+	}
 	t.Setenv("WALG_S3_CONDITIONAL_WRITES", "")
 	defaultStorage, err := internal.ConfigureStorageForSpecificConfig(t.Context(), config)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, defaultStorage.Close()) })
 	root := defaultStorage.RootFolder()
 	require.True(t, storage.SupportsCreateObject(root))
-	require.ErrorContains(t, reserveBackupName(t.Context(), root, utility.BaseBackupPath, reservationTestName), "NotImplemented")
+	err = reserveBackupName(t.Context(), root, utility.BaseBackupPath, reservationTestName)
+	require.ErrorContains(t, err, "NotImplemented")
+	require.ErrorContains(t, err, "WALG_S3_CONDITIONAL_WRITES=false")
 
-	t.Setenv("WALG_S3_CONDITIONAL_WRITES", "false")
-	compatibleStorage, err := internal.ConfigureStorageForSpecificConfig(t.Context(), config)
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, compatibleStorage.Close()) })
-	root = compatibleStorage.RootFolder()
-	require.False(t, storage.SupportsCreateObject(root))
-	require.False(t, storage.SupportsCreateObject(root.GetSubFolder("nested")))
-	require.True(t, storage.SupportsCreateObject(defaultStorage.RootFolder()))
-	require.NoError(t, reserveBackupName(t.Context(), root, utility.BaseBackupPath, reservationTestName))
-	require.Error(t, storage.CreateObject(t.Context(), root, marker, nil))
-	require.NoError(t, root.PutObject(t.Context(), "wal", strings.NewReader("payload")))
+	checkOptOut := func(t *testing.T) {
+		t.Helper()
+		compatibleStorage, err := internal.ConfigureStorageForSpecificConfig(t.Context(), config)
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, compatibleStorage.Close()) })
+		root := compatibleStorage.RootFolder()
+		require.False(t, storage.SupportsCreateObject(root))
+		require.False(t, storage.SupportsCreateObject(root.GetSubFolder("nested")))
+		require.True(t, storage.SupportsCreateObject(defaultStorage.RootFolder()))
+		require.NoError(t, reserveBackupName(t.Context(), root, utility.BaseBackupPath, reservationTestName))
+		require.Error(t, storage.CreateObject(t.Context(), root, marker, nil))
+		require.NoError(t, root.PutObject(t.Context(), "wal", strings.NewReader("payload")))
+	}
+	t.Run("environment", func(t *testing.T) {
+		t.Setenv("WALG_S3_CONDITIONAL_WRITES", "false")
+		checkOptOut(t)
+	})
+	t.Run("config file", func(t *testing.T) {
+		configFile := filepath.Join(t.TempDir(), "wal-g.yaml")
+		require.NoError(t, os.WriteFile(configFile, []byte("WALG_S3_CONDITIONAL_WRITES: false\n"), 0600))
+		config.SetConfigFile(configFile)
+		require.NoError(t, config.ReadInConfig())
+		checkOptOut(t)
+	})
 	require.EqualValues(t, 1, conditionalPuts.Load())
 }
